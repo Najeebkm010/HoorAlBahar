@@ -25,6 +25,7 @@ const setMenuButtonState = (isOpen) => {
 const openMenu = () => {
   nav.classList.add("is-open");
   navBackdrop.classList.add("is-open");
+  header.classList.add("is-open");
   setMenuButtonState(true);
   document.body.style.overflow = "hidden";
 };
@@ -32,6 +33,7 @@ const openMenu = () => {
 const closeMenu = () => {
   nav.classList.remove("is-open");
   navBackdrop.classList.remove("is-open");
+  header.classList.remove("is-open");
   setMenuButtonState(false);
   document.body.style.overflow = "";
 };
@@ -77,7 +79,7 @@ if ("IntersectionObserver" in window) {
         }
       });
     },
-    { threshold: 0.18, rootMargin: "0px 0px -40px 0px" }
+    { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
   );
 
   revealItems.forEach((item) => revealObserver.observe(item));
@@ -149,28 +151,58 @@ form?.addEventListener("submit", async (event) => {
     return;
   }
 
+  // Spam trap: real visitors never tick the hidden botcheck box
+  if (formData.get("botcheck")) {
+    return;
+  }
+
+  // Build the email Web3Forms sends to the shop: clear subject, reply-to the
+  // customer, and labelled fields in a readable order.
+  const receivedAt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dubai",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date());
+
+  const payload = new FormData();
+  payload.append("access_key", accessKey);
+  payload.append("subject", `New message from ${name} via the website`);
+  payload.append("from_name", "Hoor Al Bahar website");
+  payload.append("replyto", email);
+  payload.append("botcheck", "");
+  payload.append("Name", name);
+  payload.append("Email", email);
+  payload.append("Phone", phone || "Not given");
+  payload.append("Message", message);
+  payload.append("Received", `${receivedAt} (Dubai time)`);
+  payload.append("Reply", `Reply to this email to answer ${name} directly`);
+
   submitButton.disabled = true;
-  submitButton.textContent = "Sending...";
+  submitButton.textContent = "Sending…";
 
   try {
     const response = await fetch(form.action, {
       method: "POST",
       headers: { Accept: "application/json" },
-      body: formData,
+      body: payload,
     });
 
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok || data.success === false) {
-      throw new Error(data.message || "Something went wrong. Please try again.");
+      throw new Error(data.message || "Something went wrong. Please try again or call us on +971 54 426 6790.");
     }
 
     form.reset();
-    showStatus("Thank you, we'll be in touch!", "success");
+    showStatus("Thank you. Your message is on its way and we'll reply soon.", "success");
   } catch (error) {
     showStatus(error instanceof Error ? error.message : "Submission failed. Please try again.", "error");
   } finally {
     submitButton.disabled = false;
-    submitButton.textContent = "Send Message";
+    submitButton.textContent = "Send message";
   }
 });
